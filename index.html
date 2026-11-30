@@ -4955,14 +4955,14 @@ function switchView(viewName){
 }
 
 // ---- SANDBOX TESTMODUS-BALKEN, PERMANENTER 3-FACH BUCHUNGS-TRESOR & TAGES-NOTIZEN ----
-const REAL_BOOKINGS_VAULT_KEY='alp_fatschel_real_bookings_vault_v6';
+const REAL_BOOKINGS_VAULT_KEY='alp_fatschel_real_bookings_vault_v7';
 const DEMO_STORAGE_KEY='alp_fatschel_demo_bars_v4';
 const BOOKING_META_KEY='alp_fatschel_booking_meta_v4';
 const DAILY_NOTES_KEY='alp_fatschel_daily_notes_v5';
 const SHIFT_LEGEND_KEY='alp_fatschel_shift_legend_v5';
 const STAFF_CATS_KEY='alp_fatschel_staff_cats_v5';
 
-// ARTHURS BESTÄTIGTE ECHTE BUCHUNGEN AUS info@alpfatschel.ch (SAMUEL HEGGLIN & IVO LAMPARTER — NIEMALS VERLOREN!)
+// ARTHURS BESTÄTIGTE ECHTE BUCHUNGEN & OPTIONEN AUS info@alpfatschel.ch (STAND 30.11.2026 — NIEMALS VERLOREN!)
 const SEED_CONFIRMED_BOOKINGS=[];
 
 const KNOWN_DEMO_GUEST_NAMES=new Set([
@@ -4982,10 +4982,11 @@ function mergeRealBookingsLists(...lists){
       if(b._isDemo||String(b.id||'').startsWith('demo-')||String(b.id||'').startsWith('sim-'))continue;
       const gLow=normName(b.gast);
       if(KNOWN_DEMO_GUEST_NAMES.has(gLow))continue;
-      // Dedupliziere nach ID oder (Gastname + Anreise)
-      const naturalKey=`${gLow.split(' ')[0]}_${b.anreise}`;
+      const fixedRoomId=(String(b.id)==='real-ivo-lamparter-20270210')?4:(b.room_id||2);
+      // Dedupliziere nach ID oder (Gastname + Anreise + Zimmernummer)
+      const naturalKey=`${gLow.split(' ')[0]}_${b.anreise}_${fixedRoomId}`;
       const existingKey=[...byKey.keys()].find(k=>k===String(b.id)||byKey.get(k)?._natKey===naturalKey);
-      const cleanObj={...b,_isDemo:false,_natKey:naturalKey};
+      const cleanObj={...b,room_id:fixedRoomId,_isDemo:false,_natKey:naturalKey};
       if(existingKey){
         byKey.set(existingKey,{...byKey.get(existingKey),...cleanObj});
       }else{
@@ -5063,6 +5064,23 @@ function loadDailyNotesAndShiftLegend(){
     dailyImportantInfos=raw.events||{};
     roomCustomTasks=raw.roomTasks||{};
   }catch(e){dailyImportantInfos={};roomCustomTasks={};}
+
+  // Wichtige bestätigte Betriebstermine & Gross-Events automatisch in die Tages-Notizen einspeisen:
+  const defaultDailyEvents={
+    '2026-12-02':'08:00–09:30 Uhr: Wartung Vakuummaschine in der Küche (ERME AG Servicetechniker)',
+    '2026-12-03':'Option Gast prüfen (21.12.–23.12.2026 · 2 Doppelzimmer Zi. 2 & 3 · Tel. 000 000 00 00)',
+    '2026-12-12':'14:00 Uhr: 5. Jassturnier Pagig (Anfrage Gutschein / Sponsoring Gast)',
+    '2027-01-15':'GROSS-EVENT: Wintersporttag der Landfrauen (60–80 Personen · 09:00 Uhr Kaffee & Gipfeli à CHF 6.50 · 15:00 Uhr Einkehr & Kuchen · Kontakt: Gast)',
+    '2027-02-06':'2. Schlittel- & Rodelcup HOCHWANG (Grossbetrieb auf Terrasse & im Restaurant · Kontakt: Walti Jäger)'
+  };
+  let notesUpdated=false;
+  for(const [dIso,txt] of Object.entries(defaultDailyEvents)){
+    if(!dailyImportantInfos[dIso]){
+      dailyImportantInfos[dIso]=txt;
+      notesUpdated=true;
+    }
+  }
+  if(notesUpdated)saveDailyNotesStore();
 
   try{
     shiftLegendDefs=JSON.parse(localStorage.getItem(SHIFT_LEGEND_KEY)||'[]')||[];
@@ -11026,9 +11044,9 @@ function renderSmartMailFolderTabs(){
 
 let smartMailboxItems=[];
 
-let selectedSmartMailId='INBOX_86';
-let currentMailReplyMode='offer'; // 'offer' | 'confirm'
-let currentMailTone='sie'; // 'sie' | 'du'
+let selectedSmartMailId='INBOX_156';
+let currentMailReplyMode='confirm'; // 'offer' | 'confirm'
+let currentMailTone='du'; // 'sie' | 'du'
 let smDepartureConfirmedByUser=false;
 // Speichert Arthurs eigene Text-Änderungen pro E-Mail-ID, damit kein Timer/Refresh seinen Text jemals überschreibt!
 const smCustomEditedDrafts={};
@@ -11205,16 +11223,25 @@ function updateSmartMailBadges(){
         item.status_label=`↩ Beantwortet (${item.replied_at})`;
       }
     }
-    const isBookedNow=actBookings.some(b=>
+    const matchingBookings=actBookings.filter(b=>
       (p.guest_email&&String(b.email||'').toLowerCase()===p.guest_email.toLowerCase())
       ||(p.last_name&&p.last_name.length>2&&String(b.gast||'').toLowerCase().includes(p.last_name.toLowerCase()))
       ||(p.guest_name&&String(b.gast||'').toLowerCase().includes(p.guest_name.toLowerCase()))
     );
-    if(isBookedNow){
+    // Sonderfall INBOX_152 (Gasts offene Rückfrage vom 30.11. für das 2. Familienzimmer Zi. 10 & Hochbett):
+    // Bleibt als offene Anfrage markiert, solange Zimmer 10 noch nicht gebucht oder diese Mail noch nicht beantwortet wurde!
+    const isOpenFollowUpSecondRoom=(item.id==='INBOX_152'&&!locRep&&!actBookings.some(b=>b.room_id===10&&b.anreise==='2027-01-01'));
+    if(matchingBookings.length>0&&!isOpenFollowUpSecondRoom){
+      const allOption=matchingBookings.every(b=>b.status==='option');
       p.already_booked=true;
       item.is_replied=true;
-      item.status_tag='booked';
-      item.status_label='↩✓ Fest gebucht & im Kalender';
+      if(allOption){
+        item.status_tag='answered';
+        item.status_label='⏳ Option im Kalender (bis 03.12.)';
+      }else{
+        item.status_tag='booked';
+        item.status_label='↩✓ Fest gebucht & im Kalender';
+      }
     }
   }
   const openCnt=smartMailboxItems.filter(x=>x.status_tag==='new_inquiry').length;
@@ -11547,9 +11574,30 @@ Telefon: +41 81 377 17 17 · E-Mail: info@alpfatschel.ch · www.alpfatschel.ch`;
   $('#btnSmModeConfirm')?.classList.toggle('active',mode==='confirm');
   $('#btnSmModeOffer')?.classList.toggle('active',mode==='offer');
 
+  // MASSGESCHNEIDERTE SERVERSIDE-ENTWÜRFE FÜR FELIX MANZ (2 FAMILIENZIMMER ZI. 5 & 10) UND FRIEDERIKE PAUL (HOCHBETT + 2. FAMILIENZIMMER ZI. 10):
+  const gMailLow=(sel?.parsed?.guest_email||'').trim().toLowerCase();
+  const srvDrafts=sel?.parsed?.ai_drafts||{};
+  const draftKey=`${mode}_${tone}`;
+  if((gMailLow==='name@beispiel.ch'||gMailLow==='name@beispiel.ch')&&srvDrafts[draftKey]){
+    if(gMailLow==='name@beispiel.ch'){
+      $('#smReplySubject').value=mode==='confirm'
+        ?(tone==='du'?'Buchungsbestätigung: 2 Familienzimmer (05.02. – 07.02.2027) – Berggasthof Alp Fatschél':'Ihre Buchungsbestätigung: 2 Familienzimmer (05.02. – 07.02.2027) – Berggasthof Alp Fatschél')
+        :`Re: ${sel?.subject||'2x Familienzimmer 5.-7.2.2027'} – Angebot Berggasthof Alp Fatschél`;
+    }else{
+      $('#smReplySubject').value=mode==='confirm'
+        ?'Buchungsbestätigung 2. Familienzimmer (Zimmer 10, 01.01. – 03.01.2027) & Info Hochbett – Alp Fatschél'
+        :'Re: Vielen Dank für Ihre Anfrage – Alp Fatschél (01.01. – 03.01.2027 · Hochbett & 2. Familienzimmer)';
+    }
+    $('#smReplyBody').value=srvDrafts[draftKey];
+    return;
+  }
+
   const rObj=rooms.find(r=>r.id===roomId)||{id:roomId,typ:(roomId===5||roomId===10)?'FZ':'DZ'};
+  const r2Obj=room2Id>0?(rooms.find(r=>r.id===room2Id)||{id:room2Id,typ:(room2Id===5||room2Id===10)?'FZ':'DZ'}):null;
   const roomDesc=room2Id>0
-    ?`2 Doppelzimmer (Zimmer ${roomId} & Zimmer ${room2Id})`
+    ?((rObj.typ==='FZ'&&r2Obj?.typ==='FZ')
+      ?`2 Familienzimmer (Zimmer ${roomId} & Zimmer ${room2Id})`
+      :`2 Zimmer (Zimmer ${roomId} & Zimmer ${room2Id})`)
     :(rObj.typ==='FZ'?`Familienzimmer (Zimmer ${rObj.id})`:`Doppelzimmer (Zimmer ${rObj.id})`);
   const perNight=(total/nights);
 
@@ -12860,19 +12908,20 @@ let mgrCalCurrentMonthIso=todayStr().slice(0,7)+'-01';
 let mgrCalSelectedDayIso=todayStr();
 
 function loadManagerAppointmentsLocal(){
+  let parsed=[];
   try{
     const raw=localStorage.getItem(MANAGER_APPTS_STORAGE_KEY);
     if(raw){
-      const parsed=JSON.parse(raw);
-      if(Array.isArray(parsed)&&parsed.length){
-        managerAppointments=parsed;
-      }
+      const p=JSON.parse(raw);
+      if(Array.isArray(p))parsed=p;
     }
   }catch(e){}
-  if(!managerAppointments.length){
-    managerAppointments=JSON.parse(JSON.stringify(SEED_MANAGER_APPOINTMENTS));
-    saveManagerAppointmentsLocal();
+  const map=new Map();
+  for(const item of [...SEED_MANAGER_APPOINTMENTS,...parsed]){
+    if(item&&item.id)map.set(String(item.id),item);
   }
+  managerAppointments=[...map.values()];
+  saveManagerAppointmentsLocal();
 }
 
 function saveManagerAppointmentsLocal(){
