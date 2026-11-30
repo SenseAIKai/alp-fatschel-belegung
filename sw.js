@@ -1,5 +1,5 @@
-// Alp Fatschel Service Worker (Windows Desktop PWA + Always-Fresh Network-First)
-const CACHE_NAME = 'alp-fatschel-pms-v6-2';
+// Alp Fatschel Service Worker (iPad & Windows Desktop PWA + Always-Fresh Network-First)
+const CACHE_NAME = 'alp-fatschel-pms-v6-3';
 const ASSETS = ['./', './index.html', './manifest.json', './Alp-Fatschel.ico', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -15,13 +15,20 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(event.request, copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, copy)).catch(() => {});
+        }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        return cached || caches.match('./index.html') || new Response('Offline', { status: 503 });
+      })
   );
 });
