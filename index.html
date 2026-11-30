@@ -4569,9 +4569,20 @@ $('#langSelect').onchange=e=>{
   applyLanguage();
 };
 
-// ---- ROLLEN-, PASSWORT- & SIMULATIONS-LOGIN (STRIKTE TRENNUNG + 6. ZUGANG "SIMULATION") ----
+// ---- ROLLEN-, PASSWORT- & SIMULATIONS-LOGIN (STRIKTE TRENNUNG + 6. ZUGANG "SIMULATION" + REINER iPAD-KASSEN-MODUS OHNE EDITOR!) ----
+const isStandaloneIpadPosMode=(
+  new URLSearchParams(location.search).get('ipad_pos')==='1'
+  ||new URLSearchParams(location.search).get('view')==='pos'
+  ||location.pathname.endsWith('/pos.html')
+  ||location.hash==='#pos'
+  ||location.hash==='#ipad_pos'
+);
 let selectedLoginRole='office';
-let isSessionAuthenticated=false;
+let isSessionAuthenticated=isStandaloneIpadPosMode;
+if(isStandaloneIpadPosMode){
+  currentRole='ipad_pos';
+  activeView='pos';
+}
 
 function getRolePwKey(role){
   return `af_role_pw_${role}_v1`;
@@ -4812,6 +4823,7 @@ window.unlockManagerRole=()=>{
 };
 
 function getAllowedViewsForRole(role){
+  if(isStandaloneIpadPosMode||role==='ipad_pos')return ['pos'];
   if(role==='manager')return ['kalender','postfach','managerkalender','briefing','tischplan','pos','gaeste','zimmer','statistik','dienstplan']; // Küche im Manager ausgeblendet!
   if(role==='office')return ['kalender','postfach','briefing','tischplan','pos','gaeste'];
   if(role==='cleaner')return ['zimmer'];
@@ -4821,6 +4833,14 @@ function getAllowedViewsForRole(role){
 }
 
 function applyRoleAccess(role){
+  if(isStandaloneIpadPosMode){
+    currentRole='ipad_pos';
+    activeView='pos';
+    isTableEditorActive=false;
+    updateRoleUI();
+    switchView('pos');
+    return;
+  }
   currentRole=role;
   if(!isSimulationMode){
     localStorage.setItem('af_pms_role_v3',role);
@@ -4839,6 +4859,7 @@ function applyRoleAccess(role){
 }
 
 window.switchUserRole=role=>{
+  if(isStandaloneIpadPosMode)return;
   // Im Simulationsmodus oder als eingeloggter Manager darf man direkt zwischen den Rollen-Ansichten umschalten;
   // in allen anderen echten Logins führt ein Rollenwechsel immer über den Passwort-Login!
   if(!isSimulationMode&&currentRole!=='manager'&&role!==currentRole){
@@ -4850,6 +4871,15 @@ window.switchUserRole=role=>{
 };
 
 function updateRoleUI(){
+  if(isStandaloneIpadPosMode||currentRole==='ipad_pos'){
+    const hdr=document.querySelector('header.hud-header');
+    if(hdr){hdr.hidden=true;hdr.style.display='none';}
+    if($('#topKpis')){$('#topKpis').hidden=true;$('#topKpis').style.display='none';}
+    if($('#simulationTopBanner')){$('#simulationTopBanner').hidden=true;$('#simulationTopBanner').style.display='none';}
+    if($('#posManagerSubTabs')){$('#posManagerSubTabs').hidden=true;$('#posManagerSubTabs').style.display='none';}
+    if(typeof switchPosSubTab==='function')switchPosSubTab('ipad');
+    return;
+  }
   const isMgr=(currentRole==='manager');
   const allowed=getAllowedViewsForRole(currentRole);
 
@@ -5544,6 +5574,9 @@ async function boot(){
   }else{
     $('#loginWrap').hidden=true;
     $('#app').hidden=false;
+    if(isStandaloneIpadPosMode){
+      switchView('pos');
+    }
   }
   $('#legend').innerHTML=Object.entries(QUELLE).map(([k,v])=>`<span><i style="background:var(--${k}-solid)"></i>${v}</span>`).join('')
     +'<span><i style="background:var(--danger);border-radius:50%"></i>Am gewählten Tag belegt (Rot)</span>'
@@ -9303,25 +9336,84 @@ function loadPosStore(){
   }catch(e){}
 }
 
+async function pushPosStateToServer(partialObj){
+  if(isSimulationMode)return;
+  const endpoints=['/api/alp/pos/save','http://127.0.0.1:8798/api/alp/pos/save'];
+  for(const ep of endpoints){
+    try{
+      const r=await fetch(ep,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(partialObj)
+      });
+      if(r.ok)break;
+    }catch(e){}
+  }
+}
+
+async function syncPosStateFromServer(){
+  if(isSimulationMode)return;
+  const endpoints=['/api/alp/pos/state','http://127.0.0.1:8798/api/alp/pos/state','./pos_state_vault.json'];
+  for(const ep of endpoints){
+    try{
+      const r=await fetch(ep,{cache:'no-store'});
+      if(r.ok){
+        const j=await r.json();
+        const st=j.pos_state||j;
+        if(st&&typeof st==='object'){
+          let changed=false;
+          if(st.posCatalog&&Array.isArray(st.posCatalog.categories)&&st.posCatalog.categories.length){
+            posCatalog=st.posCatalog;
+            try{localStorage.setItem(POS_CATALOG_KEY,JSON.stringify(posCatalog));}catch(e){}
+            changed=true;
+          }
+          if(st.posOpenTabs&&typeof st.posOpenTabs==='object'){
+            posOpenTabs=st.posOpenTabs;
+            try{localStorage.setItem(POS_OPEN_TABS_KEY,JSON.stringify(posOpenTabs));}catch(e){}
+            changed=true;
+          }
+          if(Array.isArray(st.posTransactions)&&st.posTransactions.length>=posTransactions.length){
+            posTransactions=st.posTransactions;
+            try{localStorage.setItem(POS_TRANSACTIONS_KEY,JSON.stringify(posTransactions));}catch(e){}
+            changed=true;
+          }
+          if(Array.isArray(st.posRoomCharges)&&st.posRoomCharges.length>=posRoomCharges.length){
+            posRoomCharges=st.posRoomCharges;
+            try{localStorage.setItem(POS_ROOM_CHARGES_KEY,JSON.stringify(posRoomCharges));}catch(e){}
+            changed=true;
+          }
+          if(changed&&activeView==='pos')renderPosView();
+        }
+        break;
+      }
+    }catch(e){}
+  }
+}
+
 function savePosCatalog(){
   if(isSimulationMode)return;
   try{localStorage.setItem(POS_CATALOG_KEY,JSON.stringify(posCatalog));}catch(e){}
+  pushPosStateToServer({posCatalog});
 }
 function savePosOpenTabs(){
   if(isSimulationMode)return;
   try{localStorage.setItem(POS_OPEN_TABS_KEY,JSON.stringify(posOpenTabs));}catch(e){}
+  pushPosStateToServer({posOpenTabs});
 }
 function savePosTransactions(){
   if(isSimulationMode)return;
   try{localStorage.setItem(POS_TRANSACTIONS_KEY,JSON.stringify(posTransactions));}catch(e){}
+  pushPosStateToServer({posTransactions});
 }
 function savePosRoomCharges(){
   if(isSimulationMode)return;
   try{localStorage.setItem(POS_ROOM_CHARGES_KEY,JSON.stringify(posRoomCharges));}catch(e){}
+  pushPosStateToServer({posRoomCharges});
 }
 function savePosSettingsStore(){
   if(isSimulationMode)return;
   try{localStorage.setItem(POS_SETTINGS_KEY,JSON.stringify(posSettings));}catch(e){}
+  pushPosStateToServer({posSettings});
 }
 
 function getAlpFatschelTableNumbers(){
@@ -9416,7 +9508,7 @@ window.markRoomPosChargesPaidAtCheckout=roomId=>{
 };
 
 window.switchPosSubTab=sub=>{
-  if(currentRole!=='manager'&&sub!=='ipad')sub='ipad';
+  if(isStandaloneIpadPosMode||currentRole!=='manager')sub='ipad';
   posActiveSubTab=sub;
   $('#btnPosSubPad')?.classList.toggle('active',sub==='ipad');
   $('#btnPosSubEditor')?.classList.toggle('active',sub==='editor');
@@ -9432,8 +9524,18 @@ window.switchPosSubTab=sub=>{
 
 function renderPosView(){
   if(!posCatalog.categories.length)loadPosStore();
-  const isMgr=(currentRole==='manager');
-  if($('#posManagerSubTabs'))$('#posManagerSubTabs').hidden=!isMgr;
+  const isMgr=(currentRole==='manager'&&!isStandaloneIpadPosMode);
+  if($('#posManagerSubTabs')){
+    $('#posManagerSubTabs').hidden=!isMgr;
+    $('#posManagerSubTabs').style.display=isMgr?'inline-flex':'none';
+  }
+  if(!isMgr){
+    posActiveSubTab='ipad';
+    if($('#posSubViewIpad'))$('#posSubViewIpad').hidden=false;
+    if($('#posSubViewEditor'))$('#posSubViewEditor').hidden=true;
+    if($('#posSubViewReports'))$('#posSubViewReports').hidden=true;
+    if($('#posSubViewSettings'))$('#posSubViewSettings').hidden=true;
+  }
 
   // Offene Tische Zähler im Hauptmenü-Badge aktualisieren
   const openTablesCount=Object.values(posOpenTabs).filter(t=>Array.isArray(t.items)&&t.items.length>0).length;
@@ -13678,6 +13780,8 @@ loadManagerAppointmentsLocal();
 syncManagerAppointmentsFromServer();
 
 loadPosStore();
+syncPosStateFromServer();
+setInterval(()=>{if(!isSimulationMode)syncPosStateFromServer();},15000);
 boot();
 </script>
 </body>
