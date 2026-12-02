@@ -11203,6 +11203,13 @@ window.refreshSmartMailboxFromServer=async(forceImap=false)=>{
   renderAll();
 };
 
+function smartReplyStampMs(label){
+  const s=String(label||'');
+  const m=s.match(/([0-9]{1,2})[.]([0-9]{1,2})[.]([0-9]{4})(?:[^0-9]+([0-9]{1,2}):([0-9]{2}))?/);
+  if(m)return new Date(Number(m[3]),Number(m[2])-1,Number(m[1]),m[4]?Number(m[4]):23,m[5]?Number(m[5]):59).getTime();
+  const t=Date.parse(s);
+  return isNaN(t)?0:t;
+}
 function updateSmartMailBadges(){
   const actBookings=dbBookings.filter(b=>b.status!=='storniert');
   const localReplies=loadLocalSentRepliesMap();
@@ -11210,7 +11217,9 @@ function updateSmartMailBadges(){
     const p=item.parsed||{};
     const gMail=(p.guest_email||'').trim().toLowerCase();
     const locRep=gMail?localReplies[gMail]:null;
-    if(locRep){
+    if(item.status_tag==='promo')continue;
+    const locOk=Boolean(locRep)&&(!item.needs_reply||smartReplyStampMs(locRep.replied_at)>=(Number(item.mail_ts)||0)*1000);
+    if(locOk){
       item.is_replied=true;
       item.replied_at=locRep.replied_at||item.replied_at||'Beantwortet';
       item.replied_subject=locRep.subject||item.replied_subject||'';
@@ -11231,7 +11240,7 @@ function updateSmartMailBadges(){
     // Sonderfall INBOX_152 (Gasts offene Rückfrage vom 30.11. für das 2. Familienzimmer Zi. 10 & Hochbett):
     // Bleibt als offene Anfrage markiert, solange Zimmer 10 noch nicht gebucht oder diese Mail noch nicht beantwortet wurde!
     const isOpenFollowUpSecondRoom=(item.id==='INBOX_152'&&!locRep&&!actBookings.some(b=>b.room_id===10&&b.anreise==='2027-01-01'));
-    if(matchingBookings.length>0&&!isOpenFollowUpSecondRoom){
+    if(matchingBookings.length>0&&!isOpenFollowUpSecondRoom&&!(item.needs_reply&&!locOk)){
       const allOption=matchingBookings.every(b=>b.status==='option');
       p.already_booked=true;
       item.is_replied=true;
@@ -11900,6 +11909,10 @@ function renderSmartMailboxView(){
         ?'<span class="badge badge-blacklist" style="background:#f43f5e;color:#fff">● NEU · OFFEN</span>'
         :item.status_tag==='booked'
         ?'<span class="badge badge-stamm" style="background:#10b981;color:#fff">↩✓ FEST GEBUCHT</span>'
+        :item.status_tag==='promo'
+        ?'<span class="badge" style="background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.35)">Werbung / Automatisch</span>'
+        :item.status_tag==='older'
+        ?'<span class="badge" style="background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.35)">Ältere Mail</span>'
         :item.status_tag==='archived'
         ?'<span class="badge" style="background:rgba(100,116,139,0.16);color:#64748b;border:1px solid rgba(100,116,139,0.4)">Abgelegt</span>'
         :'<span class="badge badge-kid" style="background:#0284c7;color:#fff">↩ Beantwortet</span>';
