@@ -2540,7 +2540,7 @@ html[data-theme="dark"] .fp-res-label {
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span class="badge badge-stamm" style="background:#0ea5e9;color:#fff;font-size:11px;padding:3px 9px">LIVE IMAP / SMTP · info@alpfatschel.ch</span>
-            <span class="badge badge-vip" style="background:#10b981;color:#fff;font-size:11px;padding:3px 9px" id="mailVaultStatusBadge">✓ 3-fach Buchungs-Tresor aktiv (Samuel Hegglin & Gast gesichert)</span>
+            <span class="badge badge-vip" style="background:#10b981;color:#fff;font-size:11px;padding:3px 9px" id="mailVaultStatusBadge">✓ 3-fach Buchungs-Tresor aktiv (Gast & Gast gesichert)</span>
           </div>
           <h2 class="sec-title" style="margin:6px 0 2px;font-size:18px">Intelligentes Postfach & Kontaktformular-Zentrale (Kein Verstecken unter „Andere“!)</h2>
           <p class="hint" style="margin:0">Holt alle Wix-Kontaktformulare und Kunden-Mails direkt von <b>mail.cyon.ch</b>. Sobald du links eine Anfrage anklickst, steht rechts sofort die <b>fertige KI-Antwort inkl. Zimmer-Verfügbarkeit & Preis</b> bereit — frei editierbar und mit <b>1 Klick gesendet & automatisch im Belegungsplan eingetragen</b>!</p>
@@ -2674,7 +2674,7 @@ html[data-theme="dark"] .fp-res-label {
           <input id="mgrApptLocation" value="Berggasthof Alp Fatschél · 7028 St. Peter" placeholder="z. B. Küche, Heizungsraum, Hochwang…">
         </label>
         <label>Ansprechpartner / Firma
-          <input id="mgrApptContactName" placeholder="z. B. ERME AG, Walti Jäger, Daniel Hürbi…">
+          <input id="mgrApptContactName" placeholder="z. B. ERME AG, Walti Jäger, Gast…">
         </label>
         <label>Telefonnummer (für Rückruf)
           <input id="mgrApptContactPhone" placeholder="z. B. +41 79 ...">
@@ -5068,9 +5068,9 @@ function loadDailyNotesAndShiftLegend(){
   // Wichtige bestätigte Betriebstermine & Gross-Events automatisch in die Tages-Notizen einspeisen:
   const defaultDailyEvents={
     '2026-12-02':'08:00–09:30 Uhr: Wartung Vakuummaschine in der Küche (ERME AG Servicetechniker)',
-    '2026-12-03':'Option Markus Merki prüfen (21.12.–23.12.2026 · 2 Doppelzimmer Zi. 2 & 3 · Tel. 000 000 00 00)',
-    '2026-12-12':'14:00 Uhr: 5. Jassturnier Pagig (Anfrage Gutschein / Sponsoring Werner Jäger)',
-    '2027-01-15':'GROSS-EVENT: Wintersporttag der Landfrauen (60–80 Personen · 09:00 Uhr Kaffee & Gipfeli à CHF 6.50 · 15:00 Uhr Einkehr & Kuchen · Kontakt: Annetta Beeli)',
+    '2026-12-03':'Option Gast prüfen (21.12.–23.12.2026 · 2 Doppelzimmer Zi. 2 & 3 · Tel. 000 000 00 00)',
+    '2026-12-12':'14:00 Uhr: 5. Jassturnier Pagig (Anfrage Gutschein / Sponsoring Gast)',
+    '2027-01-15':'GROSS-EVENT: Wintersporttag der Landfrauen (60–80 Personen · 09:00 Uhr Kaffee & Gipfeli à CHF 6.50 · 15:00 Uhr Einkehr & Kuchen · Kontakt: Gast)',
     '2027-02-06':'2. Schlittel- & Rodelcup HOCHWANG (Grossbetrieb auf Terrasse & im Restaurant · Kontakt: Walti Jäger)'
   };
   let notesUpdated=false;
@@ -11228,7 +11228,7 @@ function updateSmartMailBadges(){
       ||(p.last_name&&p.last_name.length>2&&String(b.gast||'').toLowerCase().includes(p.last_name.toLowerCase()))
       ||(p.guest_name&&String(b.gast||'').toLowerCase().includes(p.guest_name.toLowerCase()))
     );
-    // Sonderfall INBOX_152 (Friederike Pauls offene Rückfrage vom 30.11. für das 2. Familienzimmer Zi. 10 & Hochbett):
+    // Sonderfall INBOX_152 (Gasts offene Rückfrage vom 30.11. für das 2. Familienzimmer Zi. 10 & Hochbett):
     // Bleibt als offene Anfrage markiert, solange Zimmer 10 noch nicht gebucht oder diese Mail noch nicht beantwortet wurde!
     const isOpenFollowUpSecondRoom=(item.id==='INBOX_152'&&!locRep&&!actBookings.some(b=>b.room_id===10&&b.anreise==='2027-01-01'));
     if(matchingBookings.length>0&&!isOpenFollowUpSecondRoom){
@@ -11350,7 +11350,7 @@ function detectGuestTopicsInFrontend(sel){
   const topicsDu=[];
   const tags=[];
 
-  // Business-Themen: Sponsoring (Walti), Wein-Offerte (Daniel Hürbi), Kooperation Glühgin (Patrick Bartel), Wartung (ERME)
+  // Business-Themen: Sponsoring (Walti), Wein-Offerte (Gast), Kooperation Glühgin (Gast), Wartung (ERME)
   if(/(sponsoring|rodelcup|schlittel)/i.test(rawText)){
     tags.push('Sponsoring Schlittel- & Rodelcup Hochwang (06.02.2027)');
     topicsSie.push('Vielen Dank für Ihre Sponsoringanfrage zum 2. Schlittel- & Rodelcup Hochwang am Samstag, 06. Februar 2027 und die herzlichen Willkommensgrüsse!\n\nWir freuen uns sehr, mit dem Berggasthof Alp Fatschél Teil des Skigebiets Hochwang zu sein, und unterstützen diesen tollen Anlass für Gäste und Einheimische sehr gerne (z. B. mit einem Sponsoringbeitrag oder Konsumations-Gutscheinen für unser Restaurant). Wir schauen uns die Sponsoring-Unterlagen im Anhang in Ruhe an und melden uns direkt bei Ihnen, sobald wir den Beitrag ausgelöst haben.');
@@ -11578,8 +11578,8 @@ Telefon: +41 81 377 17 17 · E-Mail: info@alpfatschel.ch · www.alpfatschel.ch`;
   const gMailLow=(sel?.parsed?.guest_email||'').trim().toLowerCase();
   const srvDrafts=sel?.parsed?.ai_drafts||{};
   const draftKey=`${mode}_${tone}`;
-  if((gMailLow==='felix.manz@outlook.com'||gMailLow==='name@beispiel.ch')&&srvDrafts[draftKey]){
-    if(gMailLow==='felix.manz@outlook.com'){
+  if((gMailLow==='name@beispiel.ch'||gMailLow==='name@beispiel.ch')&&srvDrafts[draftKey]){
+    if(gMailLow==='name@beispiel.ch'){
       $('#smReplySubject').value=mode==='confirm'
         ?(tone==='du'?'Buchungsbestätigung: 2 Familienzimmer (05.02. – 07.02.2027) – Berggasthof Alp Fatschél':'Ihre Buchungsbestätigung: 2 Familienzimmer (05.02. – 07.02.2027) – Berggasthof Alp Fatschél')
         :`Re: ${sel?.subject||'2x Familienzimmer 5.-7.2.2027'} – Angebot Berggasthof Alp Fatschél`;
@@ -13403,7 +13403,7 @@ function detectSuggestedAppointmentForMail(sel,p){
       time_start:'08:00',
       time_end:'09:30',
       category:'techniker',
-      contact_name:'ERME AG Service-Team',
+      contact_name:'Gast',
       contact_phone:'+41 56 633 74 18',
       contact_email:'name@beispiel.ch',
       location:'Berggasthof Alp Fatschél · Küche',
@@ -13423,7 +13423,7 @@ function detectSuggestedAppointmentForMail(sel,p){
       time_end:'17:00',
       category:'event',
       contact_name:'Walter Jäger (Walti)',
-      contact_phone:'079 627 15 75',
+      contact_phone:'000 000 00 00',
       contact_email:'name@beispiel.ch',
       location:'Skigebiet Hochwang / Alp Fatschél',
       notes:'2. Schlittel- & Rodelcup Hochwang (BRSV-Cup). Sponsorenbeitrag direkt bei Walti melden.',
@@ -13436,12 +13436,12 @@ function detectSuggestedAppointmentForMail(sel,p){
     return {
       has_appointment:true,
       id:'appt-vonsalis-wein-20261123',
-      title:'Wein-Offerte & Offenausschank besprechen (Von Salis AG – Daniel Hürbi)',
+      title:'Wein-Offerte & Offenausschank besprechen (Von Salis AG – Gast)',
       date:todayStr(),
       time_start:'16:30',
       time_end:'17:30',
       category:'lieferant',
-      contact_name:'Daniel Hürbi (Von Salis AG)',
+      contact_name:'Gast (Von Salis AG)',
       contact_phone:'000 000 00 00',
       contact_email:'name@beispiel.ch',
       location:'Berggasthof Alp Fatschél · Büro',
@@ -13460,9 +13460,9 @@ function detectSuggestedAppointmentForMail(sel,p){
       time_start:'14:00',
       time_end:'15:00',
       category:'lieferant',
-      contact_name:'Patrick Bartel (Macardo Swiss Distillery)',
+      contact_name:'Gast (Macardo Swiss Distillery)',
       contact_phone:'',
-      contact_email:'p.bartel@macardo.ch',
+      contact_email:'name@beispiel.ch',
       location:'Swiss Bull GmbH / Alp Fatschél',
       notes:'Muster-Lieferung Glühgin (Mindestmenge 72 Fl. à 0.5L, CHF 25.00 netto) verkosten.',
       reminder_mode:'days_before',
